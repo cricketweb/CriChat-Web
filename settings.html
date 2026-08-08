@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Settings - CriChat</title>
+
+    <link rel="stylesheet" href="css/settings.css">
+
+    <link rel="stylesheet"
+    href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
+</head>
+<body>
+
+<div class="settings-container">
+
+    <div class="settings-header">
+
+        <button id="backBtn">
+            <i class="fa-solid fa-arrow-left"></i>
+        </button>
+
+        <h2>Settings</h2>
+
+    </div>
+    <div class="profile-card">
+
+    <div class="profile-picture-section">
+
+        <img
+            src="images/default-profile.png"
+            id="profilePreview"
+            class="profile-preview">
+            <h2 id="profileName">Loading...</h2>
+
+<p id="profileUsername">@loading...</p>
+
+        <input
+            type="file"
+            id="profileImage"
+            hidden>
+
+        <button id="changePhotoBtn">
+            Change Profile Picture
+        </button>
+
+    </div>
+    <div class="setting-group">
+
+    <label>Full Name</label>
+
+    <input
+        type="text"
+        id="editName"
+        placeholder="Enter your full name">
+
+</div>
+
+</div>
+
+    <div class="setting-group">
+
+        <h4>Privacy</h4>
+
+        <div class="setting-item">
+            <span>Last Seen</span>
+            <select id="lastSeen">
+                <option value="everyone">Everyone</option>
+                <option value="contacts">My Contacts</option>
+                <option value="nobody">Nobody</option>
+            </select>
+        </div>
+        <div class="setting-item" id="blockedUsersBtn">
+    <div class="setting-left">
+        <i class="fa-solid fa-ban"></i>
+        <div>
+            <h3>Blocked Users</h3>
+            <p>Manage blocked contacts</p>
+        </div>
+    </div>
+
+    <i class="fa-solid fa-angle-right"></i>
+</div>
+
+        <div class="setting-item">
+            <span>Profile Photo</span>
+            <select id="profilePhoto">
+                <option value="everyone">Everyone</option>
+                <option value="contacts">My Contacts</option>
+                <option value="nobody">Nobody</option>
+            </select>
+        </div>
+
+    
+
+        <div class="setting-item">
+            <span>Who Can Add Me</span>
+            <select id="addMe">
+                <option value="everyone">Everyone</option>
+                <option value="contacts">Contacts Only</option>
+                <option value="nobody">Nobody</option>
+            </select>
+        </div>
+
+        <div class="setting-item">
+            <span>Who Can Call Me</span>
+            <select id="calls">
+                <option value="everyone">Everyone</option>
+                <option value="contacts">Contacts Only</option>
+                <option value="nobody">Nobody</option>
+            </select>
+        </div>
+
+    
+
+        
+
+    </div>
+
+    <button id="saveSettings">
+        Save Changes
+    </button>
+    <div class="setting-group danger">
+
+    <h4>Account</h4>
+
+    <button id="deleteAccount" class="delete-account-btn">
+        <i class="fa-solid fa-trash"></i>
+        Delete Account
+    </button>
+
+</div>
+
+</div>
+
+<script type="module" src="js/settings.js"></script>
+
+<!-- ================= Delete Account Modal ================= -->
+
+<div id="deleteModal" class="delete-modal">
+
+    <div class="delete-box">
+
+        <h2>Delete Account</h2>
+
+        <p>
+            This action cannot be undone.
+            Enter your password to continue.
+        </p>
+
+        <input
+            type="password"
+            id="deletePassword"
+            placeholder="Enter Password">
+
+        <div class="delete-buttons">
+
+            <button id="cancelDelete">
+                Cancel
+            </button>
+
+            <button id="confirmDelete">
+                Delete
+            </button>
+
+        </div>
+
+    </div>
+
+</div>
+</body>
+</html>

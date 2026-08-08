@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Profile - CriChat</title>
+
+    <link rel="stylesheet" href="css/profile.css">
+
+    <link rel="stylesheet"
+    href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
+
+</head>
+<body>
+
+<div class="profile-container">
+
+    <div class="profile-card">
+
+        <button id="backBtn">
+            <i class="fa-solid fa-arrow-left"></i>
+        </button>
+
+        <h2>My Profile</h2>
+
+        <div class="profile-photo">
+
+            <img
+                src="images/default-profile.png"
+                id="profileImage">
+
+            <input
+                type="file"
+                id="photoInput"
+                accept="image/*"
+                hidden>
+
+            <button id="changePhoto">
+                Change Photo
+            </button>
+
+        </div>
+
+        <div class="field">
+
+            <label>Full Name</label>
+
+            <input
+                type="text"
+                id="fullName">
+
+        </div>
+
+        <div class="field">
+
+            <label>Username</label>
+
+            <input
+                type="text"
+                id="username"
+                disabled>
+
+        </div>
+
+        <div class="field">
+
+            <label>About</label>
+
+            <textarea
+                id="about"
+                rows="4"></textarea>
+
+        </div>
+
+        <button id="saveProfile">
+
+            Save Changes
+
+        </button>
+
+    </div>
+
+</div>
+
+<script type="module" src="js/profile.js"></script>
+
+</body>
+</html>

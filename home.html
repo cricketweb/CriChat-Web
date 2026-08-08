@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CriChat</title>
+
+    <link rel="stylesheet" href="css/home.css">
+
+    <link rel="stylesheet"
+        href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
+<style>
+.video-viewer {
+    background: rgba(0, 0, 0, 0.92);
+    z-index: 9999;
+}
+.video-viewer video {
+    width: min(90vw, 900px);
+    max-height: 85vh;
+    border-radius: 12px;
+    outline: none;
+}
+.video-bubble {
+    padding: 6px;
+}
+.message-video {
+    display: block;
+    width: min(280px, 70vw);
+    max-height: 360px;
+    border-radius: 10px;
+    background: #000;
+    cursor: pointer;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <!-- ================= Sidebar ================= -->
+
+    <aside class="sidebar">
+
+        <div class="logo">
+
+            <img src="images/logo.png" alt="CriChat Logo">
+
+            <h2>CriChat</h2>
+
+        </div>
+
+        <div class="menu">
+
+            <div class="menu-item active">
+
+                <i class="fa-solid fa-comment"></i>
+
+                <span>Chats</span>
+
+            </div>
+
+            
+
+            <div class="menu-item">
+
+                <i class="fa-solid fa-phone"></i>
+
+                <span>Calls</span>
+
+            </div>
+
+            <div class="menu-item">
+
+                <i class="fa-solid fa-users"></i>
+
+                <span>Communities</span>
+
+            </div>
+
+            <div class="menu-item" id="settingsMenu">
+
+    <i class="fa-solid fa-gear"></i>
+
+    <span>Settings</span>
+
+</div>
+            <div class="menu-item" id="addContactMenu">
+    <i class="fa-solid fa-user-plus"></i>
+    <span>Add Contact</span>
+</div>
+
+<div class="menu-item" id="requestMenu">
+    <i class="fa-solid fa-bell"></i>
+    <span>Requests</span>
+</div>
+
+        </div>
+
+        <div class="profile">
+
+    <img
+        src="images/default-profile.png"
+        id="userProfile"
+        alt="Profile">
+
+    <div class="profile-info">
+
+        <h3 id="userName">Loading User...</h3>
+
+        <p>Online</p>
+
+    </div>
+
+    <button id="logoutBtn">
+
+        <i class="fa-solid fa-right-from-bracket"></i>
+
+    </button>
+
+</div>
+
+    </aside>
+
+    <!-- ================= Chat List ================= -->
+
+    <section class="chat-list">
+
+        <div class="search-box">
+
+            <input
+                type="text"
+                id="chatSearch"
+                placeholder="Search chats...">
+
+        </div>
+
+        <div class="chat-users" id="chatUsers">
+
+            <div class="empty-chat">
+
+                <i class="fa-regular fa-comments"></i>
+
+                <h2>No Chats Yet</h2>
+
+                <p>Your conversations will appear here.</p>
+
+                <button id="newChatBtn">
+
+                    <i class="fa-solid fa-plus"></i>
+
+                    Start New Chat
+
+                </button>
+
+            </div>
+
+        </div>
+
+    </section>
+
+    <!-- ================= Chat Area ================= -->
+
+    <main class="chat-area">
+
+    <div class="chat-header">
+
+        <div class="chat-user">
+
+            <img src="images/default-profile.png"
+                 id="chatProfile"
+                 alt="Profile">
+
+            <div>
+                <h3 id="chatUserName">Select a Chat</h3>
+                <p id="chatStatus">Offline</p>
+            </div>
+
+        </div>
+
+        <div class="chat-actions">
+
+            <button id="voiceCallBtn">
+                <i class="fa-solid fa-phone"></i>
+            </button>
+
+            <button id="videoCallBtn">
+                <i class="fa-solid fa-video"></i>
+            </button>
+            <button id="blockUserBtn">
+    <i class="fa-solid fa-ban"></i>
+</button>
+
+
+        </div>
+        
+
+    </div>
+
+    <!-- Messages -->
+    <div class="chat-messages" id="chatMessages"></div>
+
+    <!-- Input -->
+   <div class="chat-input">
+
+    <input
+        type="text"
+        id="messageInput"
+        placeholder="Type a message...">
+        <div id="sendingStatus">Sending...</div>
+
+    <!-- Hidden Image Input -->
+
+        
+
+    <!-- Image Button -->
+    <button id="imageBtn" type="button" title="Send Image">
+        <i class="fa-solid fa-image"></i>
+    </button>
+    <input
+    type="file"
+    id="imageInput"
+    accept="image/*"
+    hidden>
+
+    <!-- Video Button -->
+    <button id="videoBtn" type="button" title="Send Video">
+        <i class="fa-solid fa-video"></i>
+    </button>
+    <input
+    type="file"
+    id="videoInput"
+    accept="video/*"
+    hidden>
+
+    <!-- Emoji Button -->
+    <button id="emojiBtn">
+        😊
+    </button>
+
+    <!-- Send Button -->
+    <button id="sendBtn">
+        <i class="fa-solid fa-paper-plane"></i>
+    </button>
+
+</div>
+
+</main>
+
+</div>
+
+<!-- ================= New Chat Modal ================= -->
+
+<div id="newChatModal" class="modal">
+
+    <div class="modal-box">
+
+        <div class="modal-header">
+
+            <h2>Add Contact</h2>
+
+            <button id="closeModal">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+
+        </div>
+
+        <div class="modal-search">
+
+            <input
+                type="text"
+                id="searchUser"
+                placeholder="Search username...">
+
+        </div>
+
+        <div id="userList">
+
+            <div class="loading-users">
+                Loading users...
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+<script type="module" src="js/home.js"></script>
+</div>
+
+<!-- In-app Video Viewer -->
+<div id="videoViewer" class="image-viewer video-viewer">
+    <span id="closeVideo" class="close-image">&times;</span>
+    <video id="viewerVideo" controls playsinline preload="metadata"></video>
+</div>
+
+<!-- In-app Image Viewer -->
+<div id="imageViewer" class="image-viewer">
+    <span id="closeImage" class="close-image">&times;</span>
+    <img id="viewerImage" alt="Image preview">
+</div>
+
+<!-- home.js is loaded once -->
+
+</body>
+</html>
