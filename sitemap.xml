@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+
+    <url>
+        <loc>https://cricketweb.github.io/CriChat-Web/</loc>
+    </url>
+
+    <url>
+        <loc>https://cricketweb.github.io/CriChat-Web/index.html</loc>
+    </url>
+
+    <url>
+        <loc>https://cricketweb.github.io/CriChat-Web/home.html</loc>
+    </url>
+
+    <url>
+        <loc>https://cricketweb.github.io/CriChat-Web/login.html</loc>
+    </url>
+
+    <url>
+        <loc>https://cricketweb.github.io/CriChat-Web/signup.html</loc>
+    </url>
+
+    <url>
+        <loc>https://cricketweb.github.io/CriChat-Web/profile.html</loc>
+    </url>
+
+    <url>
+        <loc>https://cricketweb.github.io/CriChat-Web/chat.html</loc>
+    </url>
+
+    <url>
+        <loc>https://cricketweb.github.io/CriChat-Web/calls.html</loc>
+    </url>
+
+    <url>
+        <loc>https://cricketweb.github.io/CriChat-Web/requests.html</loc>
+    </url>
+
+    <url>
+        <loc>https://cricketweb.github.io/CriChat-Web/settings.html</loc>
+    </url>
+
+    <url>
+        <loc>https://cricketweb.github.io/CriChat-Web/status.html</loc>
+    </url>
+
+</urlset>
