@@ -29,6 +29,51 @@ const userName = document.getElementById("userName");
 
 const logoutBtn = document.getElementById("logoutBtn");
 
+// ================================
+// Status Elements
+// ================================
+
+const statusMenu = document.getElementById("statusMenu");
+
+const statusArea = document.getElementById("statusArea");
+
+const addStatusBtn = document.getElementById("addStatusBtn");
+
+const statusModal = document.getElementById("statusModal");
+
+const closeStatusModal =
+    document.getElementById("closeStatusModal");
+
+const statusText =
+    document.getElementById("statusText");
+
+const statusImageBtn =
+    document.getElementById("statusImageBtn");
+
+const statusImageInput =
+    document.getElementById("statusImageInput");
+
+const statusVideoBtn =
+    document.getElementById("statusVideoBtn");
+
+const statusVideoInput =
+    document.getElementById("statusVideoInput");
+
+const statusPreview =
+    document.getElementById("statusPreview");
+
+const publishStatusBtn =
+    document.getElementById("publishStatusBtn");
+
+const statusList =
+    document.getElementById("statusList");
+
+const myStatusText =
+    document.getElementById("myStatusText");
+
+const myStatusProfile =
+    document.getElementById("myStatusProfile");
+
 const newChatBtn = document.getElementById("newChatBtn");
 
 const addContactMenu = document.getElementById("addContactMenu");
@@ -52,6 +97,10 @@ const chatStatus = document.getElementById("chatStatus");
 const chatProfile = document.getElementById("chatProfile");
 
 const settingsMenu = document.getElementById("settingsMenu");
+
+
+
+const chatsMenu = document.getElementById("chatsMenu");
 
 const blockUserBtn = document.getElementById("blockUserBtn");
 
@@ -261,10 +310,23 @@ sendingStatus.style.display = "block";
 let currentUser = null;
 
 let currentChatId = null;
+
 let currentReceiverId = null;
 
 let unsubscribeMessages = null;
+
 let unsubscribeChats = null;
+
+
+// ================================
+// Status Variables
+// ================================
+
+let selectedStatusFile = null;
+
+let selectedStatusType = null;
+
+let unsubscribeStatuses = null;
 
 // ================================
 // Authentication Check
@@ -308,7 +370,9 @@ onAuthStateChanged(auth, async (user) => {
 
         await loadUsers();
 
-        loadRecentChats();
+loadRecentChats();
+
+loadStatuses();
 
     } catch (error) {
 
@@ -350,6 +414,781 @@ requestMenu.addEventListener("click", () => {
 settingsMenu.addEventListener("click", () => {
     window.location.href = "settings.html";
 });
+// ================================
+// Open Status
+// ================================
+
+statusMenu.addEventListener("click", () => {
+
+    // Chat list hide
+    document.querySelector(".chat-list").style.display = "none";
+
+    // Chat area hide
+    document.querySelector(".chat-area").style.display = "none";
+
+    // Status show
+    statusArea.style.display = "block";
+
+    // Active menu
+    document.querySelectorAll(".menu-item").forEach(item => {
+        item.classList.remove("active");
+    });
+
+    statusMenu.classList.add("active");
+
+    // Load statuses
+    loadStatuses();
+
+});
+
+
+// ================================
+// Open Status Modal
+// ================================
+
+addStatusBtn.addEventListener("click", () => {
+
+    statusModal.classList.add("active");
+
+});
+
+
+// ================================
+// Close Status Modal
+// ================================
+
+closeStatusModal.addEventListener("click", () => {
+
+    statusModal.classList.remove("active");
+
+});
+
+
+// ================================
+// Status Image Button
+// ================================
+
+statusImageBtn.addEventListener("click", () => {
+
+    statusImageInput.click();
+
+});
+
+
+// ================================
+// Status Video Button
+// ================================
+
+statusVideoBtn.addEventListener("click", () => {
+
+    statusVideoInput.click();
+
+});
+// ================================
+// Publish Status
+// ================================
+
+publishStatusBtn.addEventListener(
+    "click",
+    async () => {
+
+        if (!currentUser) {
+
+            alert("Please login first.");
+
+            return;
+
+        }
+
+
+        const text =
+            statusText.value.trim();
+
+
+        // Text aur media dono empty hain
+        if (
+            text === "" &&
+            !selectedStatusFile
+        ) {
+
+            alert(
+                "Please write something or select an image/video."
+            );
+
+            return;
+
+        }
+
+
+        publishStatusBtn.disabled = true;
+
+        publishStatusBtn.textContent =
+            "Publishing...";
+
+
+        try {
+
+            let mediaUrl = null;
+
+            let type = "text";
+
+
+            // --------------------------------
+            // Upload Image / Video
+            // --------------------------------
+
+            if (selectedStatusFile) {
+
+                const formData =
+                    new FormData();
+
+
+                formData.append(
+                    "file",
+                    selectedStatusFile
+                );
+
+
+                formData.append(
+                    "upload_preset",
+                    UPLOAD_PRESET
+                );
+
+
+                let uploadType = "image";
+
+
+                if (
+                    selectedStatusType === "video"
+                ) {
+
+                    uploadType = "video";
+
+                }
+
+
+                const response =
+                    await fetch(
+
+                        `https://api.cloudinary.com/v1_1/${CLOUD_NAME}/${uploadType}/upload`,
+
+                        {
+                            method: "POST",
+                            body: formData
+                        }
+
+                    );
+
+
+                const data =
+                    await response.json();
+
+
+                console.log(
+                    "Status Cloudinary:",
+                    data
+                );
+
+
+                if (!data.secure_url) {
+
+                    console.error(data);
+
+                    throw new Error(
+                        "Cloudinary upload failed."
+                    );
+
+                }
+
+
+                mediaUrl =
+                    data.secure_url;
+
+
+                type =
+                    selectedStatusType;
+
+            }
+
+
+            // --------------------------------
+            // Save Status in Firestore
+            // --------------------------------
+
+            await addDoc(
+                collection(db, "statuses"),
+                {
+
+                    userId:
+                        currentUser.uid,
+
+                    text:
+                        text,
+
+                    mediaUrl:
+                        mediaUrl,
+
+                    type:
+                        type,
+
+                    createdAt:
+                        serverTimestamp()
+
+                }
+            );
+
+
+            // --------------------------------
+            // Reset
+            // --------------------------------
+
+            selectedStatusFile = null;
+
+            selectedStatusType = null;
+
+            statusText.value = "";
+
+            statusPreview.innerHTML = "";
+
+
+            statusImageInput.value = "";
+
+            statusVideoInput.value = "";
+
+
+            // Close modal
+            statusModal.classList.remove(
+                "active"
+            );
+
+
+            // Reload statuses
+            await loadStatuses();
+
+
+            alert(
+                "Status published successfully!"
+            );
+
+
+        } catch (error) {
+
+            console.error(
+                "Publish status error:",
+                error
+            );
+
+            alert(
+                "Failed to publish status."
+            );
+
+        } finally {
+
+            publishStatusBtn.disabled =
+                false;
+
+            publishStatusBtn.textContent =
+                "Publish Status";
+
+        }
+
+    }
+);
+
+// ================================
+// Status Image Select
+// ================================
+
+statusImageInput.addEventListener("change", (e) => {
+
+    const file = e.target.files[0];
+
+    if (!file) return;
+
+    selectedStatusFile = file;
+
+    selectedStatusType = "image";
+
+    const url = URL.createObjectURL(file);
+
+    statusPreview.innerHTML = `
+        <img
+            src="${url}"
+            class="status-preview-image">
+    `;
+
+});
+
+
+// ================================
+// Status Video Select
+// ================================
+
+statusVideoInput.addEventListener("change", (e) => {
+
+    const file = e.target.files[0];
+
+    if (!file) return;
+
+    selectedStatusFile = file;
+
+    selectedStatusType = "video";
+
+    const url = URL.createObjectURL(file);
+
+    statusPreview.innerHTML = `
+        <video
+            src="${url}"
+            class="status-preview-video"
+            controls>
+        </video>
+    `;
+
+});
+// ================================
+// Back To Chats
+// ================================
+
+chatsMenu.addEventListener("click", () => {
+
+    // Status hide
+    statusArea.style.display = "none";
+
+
+    // Chat list show
+    document.querySelector(".chat-list").style.display = "";
+
+
+    // Chat area show
+    document.querySelector(".chat-area").style.display = "";
+
+
+    // Active menu
+    document.querySelectorAll(".menu-item").forEach(item => {
+
+        item.classList.remove("active");
+
+    });
+
+
+    chatsMenu.classList.add("active");
+
+});
+
+
+// ================================
+// Return To Chats
+// ================================
+
+document
+    .querySelector(".menu-item.active")
+    ?.addEventListener("click", () => {
+
+        showChatInterface();
+
+    });
+
+
+
+// ================================
+// Show Chat Interface
+// ================================
+
+function showChatInterface() {
+
+    document.querySelector(".chat-list").style.display = "";
+
+    document.querySelector(".chat-area").style.display = "";
+
+    statusArea.style.display = "none";
+
+    document.querySelectorAll(".menu-item").forEach(item => {
+        item.classList.remove("active");
+    });
+
+    const chatsMenu =
+        document.querySelector(".menu-item");
+
+    if (chatsMenu) {
+        chatsMenu.classList.add("active");
+    }
+}
+
+
+// ================================
+// Load Statuses
+// ================================
+
+// ================================
+// Load Statuses
+// ================================
+
+async function loadStatuses() {
+
+    if (!currentUser) return;
+
+    console.log("Loading statuses...");
+
+    try {
+
+        // --------------------------------
+        // Current user's contacts
+        // --------------------------------
+
+        const contactsSnap = await getDocs(
+            collection(
+                db,
+                "users",
+                currentUser.uid,
+                "contacts"
+            )
+        );
+
+        const contactIds = new Set();
+
+        contactsSnap.forEach((contactDoc) => {
+            contactIds.add(contactDoc.id);
+        });
+
+        // Apna UID bhi include karo
+        contactIds.add(currentUser.uid);
+
+
+        // --------------------------------
+        // Get all statuses
+        // --------------------------------
+
+        const statusesSnap = await getDocs(
+            collection(db, "statuses")
+        );
+
+
+        const statuses = [];
+
+        statusesSnap.forEach((statusDoc) => {
+
+            const data = statusDoc.data();
+
+            // Sirf apne contacts ke statuses
+            if (!contactIds.has(data.userId)) {
+                return;
+            }
+
+            // createdAt check
+            if (!data.createdAt) {
+                return;
+            }
+
+            const createdAt = data.createdAt.toDate();
+
+            // 24 hours expiry
+            const twentyFourHours =
+                24 * 60 * 60 * 1000;
+
+            if (
+                Date.now() - createdAt.getTime()
+                > twentyFourHours
+            ) {
+                return;
+            }
+
+            statuses.push({
+                id: statusDoc.id,
+                ...data
+            });
+
+        });
+
+
+        // --------------------------------
+        // Sort newest first
+        // --------------------------------
+
+        statuses.sort((a, b) => {
+
+            return (
+                b.createdAt.toDate().getTime()
+                -
+                a.createdAt.toDate().getTime()
+            );
+
+        });
+
+
+        // --------------------------------
+        // My Status
+        // --------------------------------
+
+        const myStatuses =
+            statuses.filter(
+                status =>
+                    status.userId === currentUser.uid
+            );
+
+
+        if (myStatuses.length > 0) {
+
+            const latestMyStatus =
+                myStatuses[0];
+
+            myStatusText.textContent =
+                "Tap to view your status";
+
+            if (latestMyStatus.mediaUrl) {
+
+                myStatusProfile.src =
+                    latestMyStatus.mediaUrl;
+
+            }
+
+        } else {
+
+            myStatusText.textContent =
+                "No status yet";
+
+        }
+
+
+        // --------------------------------
+        // Recent Updates
+        // --------------------------------
+
+        const recentStatuses =
+            statuses.filter(
+                status =>
+                    status.userId !== currentUser.uid
+            );
+
+
+        if (
+            recentStatuses.length === 0
+        ) {
+
+            statusList.innerHTML = `
+                <div class="loading-users">
+                    No recent status updates
+                </div>
+            `;
+
+            return;
+        }
+
+
+        statusList.innerHTML = "";
+
+
+        // --------------------------------
+        // Load user information
+        // --------------------------------
+
+        for (const status of recentStatuses) {
+
+            const userSnap = await getDoc(
+                doc(db, "users", status.userId)
+            );
+
+            if (!userSnap.exists()) continue;
+
+            const userData =
+                userSnap.data();
+
+
+            const time =
+                status.createdAt
+                    .toDate()
+                    .toLocaleString();
+
+
+            // --------------------------------
+            // Image Status
+            // --------------------------------
+
+            if (
+                status.type === "image" &&
+                status.mediaUrl
+            ) {
+
+                statusList.innerHTML += `
+
+                    <div class="status-card">
+
+                        <div class="status-card-header">
+
+                            <img
+                                src="${
+                                    userData.profileImage ||
+                                    "images/default-profile.png"
+                                }"
+                                class="status-user-image"
+                            >
+
+                            <div>
+
+                                <h3>
+                                    ${userData.fullName}
+                                </h3>
+
+                                <p>
+                                    ${time}
+                                </p>
+
+                            </div>
+
+                        </div>
+
+
+                        ${
+                            status.text
+                            ?
+                            `<p class="status-card-text">
+                                ${status.text}
+                            </p>`
+                            :
+                            ""
+                        }
+
+
+                        <img
+                            src="${status.mediaUrl}"
+                            class="status-media-image"
+                            onclick="openImage('${status.mediaUrl}')"
+                        >
+
+                    </div>
+
+                `;
+
+            }
+
+
+            // --------------------------------
+            // Video Status
+            // --------------------------------
+
+            else if (
+                status.type === "video" &&
+                status.mediaUrl
+            ) {
+
+                statusList.innerHTML += `
+
+                    <div class="status-card">
+
+                        <div class="status-card-header">
+
+                            <img
+                                src="${
+                                    userData.profileImage ||
+                                    "images/default-profile.png"
+                                }"
+                                class="status-user-image"
+                            >
+
+                            <div>
+
+                                <h3>
+                                    ${userData.fullName}
+                                </h3>
+
+                                <p>
+                                    ${time}
+                                </p>
+
+                            </div>
+
+                        </div>
+
+
+                        ${
+                            status.text
+                            ?
+                            `<p class="status-card-text">
+                                ${status.text}
+                            </p>`
+                            :
+                            ""
+                        }
+
+
+                        <video
+                            src="${status.mediaUrl}"
+                            class="status-media-video"
+                            controls
+                            playsinline
+                        ></video>
+
+                    </div>
+
+                `;
+
+            }
+
+
+            // --------------------------------
+            // Text Only Status
+            // --------------------------------
+
+            else {
+
+                statusList.innerHTML += `
+
+                    <div class="status-card">
+
+                        <div class="status-card-header">
+
+                            <img
+                                src="${
+                                    userData.profileImage ||
+                                    "images/default-profile.png"
+                                }"
+                                class="status-user-image"
+                            >
+
+                            <div>
+
+                                <h3>
+                                    ${userData.fullName}
+                                </h3>
+
+                                <p>
+                                    ${time}
+                                </p>
+
+                            </div>
+
+                        </div>
+
+
+                        <div class="text-status">
+
+                            ${status.text || ""}
+
+                        </div>
+
+                    </div>
+
+                `;
+
+            }
+
+        }
+
+    } catch (error) {
+
+        console.error(
+            "Load statuses error:",
+            error
+        );
+
+        statusList.innerHTML = `
+            <div class="loading-users">
+                Failed to load statuses
+            </div>
+        `;
+
+    }
+
+}
 closeModal.addEventListener("click", () => {
 
     modal.classList.remove("active");

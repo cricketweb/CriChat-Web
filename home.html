@@ -53,7 +53,7 @@
 
         <div class="menu">
 
-            <div class="menu-item active">
+            <div class="menu-item active" id="chatsMenu">
 
                 <i class="fa-solid fa-comment"></i>
 
@@ -70,6 +70,15 @@
                 <span>Calls</span>
 
             </div>
+            <!-- ================= Status / Story ================= -->
+
+<div class="menu-item" id="statusMenu">
+
+    <i class="fa-solid fa-circle-play"></i>
+
+    <span>Status</span>
+
+</div>
 
             <div class="menu-item">
 
@@ -159,6 +168,90 @@
         </div>
 
     </section>
+    <!-- ================= Status Area ================= -->
+
+<section class="status-area" id="statusArea">
+
+    <div class="status-header">
+
+        <div>
+
+            <h2>Status</h2>
+
+            <p>Share updates with your contacts</p>
+
+        </div>
+
+        <button id="addStatusBtn" type="button">
+
+            <i class="fa-solid fa-plus"></i>
+
+            Add Status
+
+        </button>
+
+    </div>
+
+
+    <!-- ================= My Status ================= -->
+
+    <div class="my-status">
+
+        <div class="status-profile">
+
+            <img
+                src="images/default-profile.png"
+                id="myStatusProfile"
+                alt="My Profile">
+
+            <div class="status-add-icon">
+
+                <i class="fa-solid fa-plus"></i>
+
+            </div>
+
+        </div>
+
+        <div class="status-info">
+
+            <h3>My Status</h3>
+
+            <p id="myStatusText">
+                No status yet
+            </p>
+
+        </div>
+
+    </div>
+
+
+    <!-- ================= Recent Status ================= -->
+
+    <div class="status-section">
+
+        <h3 class="status-section-title">
+            Recent Updates
+        </h3>
+
+        <div
+            class="status-list"
+            id="statusList">
+
+            <!-- Statuses will be loaded here -->
+
+            <div class="no-status">
+
+                <i class="fa-regular fa-circle-user"></i>
+
+                <p>No recent status updates</p>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</section>
 
     <!-- ================= Chat Area ================= -->
 
@@ -282,6 +375,108 @@
             </div>
 
         </div>
+
+    </div>
+
+</div>
+<!-- ================= Add Status Modal ================= -->
+
+<div class="status-modal" id="statusModal">
+
+    <div class="status-modal-box">
+
+        <div class="status-modal-header">
+
+            <h2>Add Status</h2>
+
+            <button
+                id="closeStatusModal"
+                type="button">
+
+                <i class="fa-solid fa-xmark"></i>
+
+            </button>
+
+        </div>
+
+
+        <!-- Status Text -->
+
+        <div class="status-text-box">
+
+            <textarea
+                id="statusText"
+                placeholder="Write a status..."
+                maxlength="500"></textarea>
+
+        </div>
+
+
+        <!-- Status Media -->
+
+        <div class="status-media">
+
+            <button
+                id="statusImageBtn"
+                type="button">
+
+                <i class="fa-solid fa-image"></i>
+
+                Image
+
+            </button>
+
+            <input
+                type="file"
+                id="statusImageInput"
+                accept="image/*"
+                hidden>
+
+
+            <button
+                id="statusVideoBtn"
+                type="button">
+
+                <i class="fa-solid fa-video"></i>
+
+                Video
+
+            </button>
+
+            <input
+                type="file"
+                id="statusVideoInput"
+                accept="video/*"
+                hidden>
+
+        </div>
+
+
+        <!-- Preview -->
+
+        <div
+            class="status-preview"
+            id="statusPreview">
+
+            <p>
+                Status preview will appear here
+            </p>
+
+        </div>
+
+
+        <!-- Add Status Button -->
+
+        <button
+            id="publishStatusBtn"
+            type="button"
+            class="publish-status-btn">
+
+            <i class="fa-solid fa-paper-plane"></i>
+
+            Post Status
+
+        </button>
 
     </div>
 
