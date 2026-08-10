@@ -259,38 +259,26 @@
     <main class="chat-area">
 
     <div class="chat-header">
+    <div class="chat-user">
+        <!-- Back Button Sirf Mobile Par Nazar Aaye Ga -->
+        <button id="backToChatsBtn" class="back-btn">
+            <i class="fa-solid fa-arrow-left"></i>
+        </button>
 
-        <div class="chat-user">
+        <img src="images/default-profile.png" id="chatProfile" alt="Profile">
 
-            <img src="images/default-profile.png"
-                 id="chatProfile"
-                 alt="Profile">
-
-            <div>
-                <h3 id="chatUserName">Select a Chat</h3>
-                <p id="chatStatus">Offline</p>
-            </div>
-
+        <div>
+            <h3 id="chatUserName">Select a Chat</h3>
+            <p id="chatStatus">Offline</p>
         </div>
-
-        <div class="chat-actions">
-
-            <button id="voiceCallBtn">
-                <i class="fa-solid fa-phone"></i>
-            </button>
-
-            <button id="videoCallBtn">
-                <i class="fa-solid fa-video"></i>
-            </button>
-            <button id="blockUserBtn">
-    <i class="fa-solid fa-ban"></i>
-</button>
-
-
-        </div>
-        
-
     </div>
+
+    <div class="chat-actions">
+        <button id="voiceCallBtn"><i class="fa-solid fa-phone"></i></button>
+        <button id="videoCallBtn"><i class="fa-solid fa-video"></i></button>
+        <button id="blockUserBtn"><i class="fa-solid fa-ban"></i></button>
+    </div>
+</div>
 
     <!-- Messages -->
     <div class="chat-messages" id="chatMessages"></div>

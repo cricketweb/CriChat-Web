@@ -24,7 +24,8 @@ import {
 // ================================
 // Elements
 // ================================
-
+const backToChatsBtn = document.getElementById("backToChatsBtn");
+const chatArea = document.querySelector(".chat-area");
 const userName = document.getElementById("userName");
 
 const logoutBtn = document.getElementById("logoutBtn");
@@ -1456,27 +1457,27 @@ document.addEventListener("click", (e) => {
 // ================================
 
 function openChat(chatId, receiverId, receiverName) {
-
     currentChatId = chatId;
     currentReceiverId = receiverId;
 
     chatUserName.textContent = receiverName;
     chatStatus.textContent = "Online";
-    getDoc(doc(db, "users", receiverId)).then((snap) => {
-    if (snap.exists()) {
-        const data = snap.data();
 
-        chatProfile.src =
-            data.profileImage || "images/default-profile.png";
-    }
-});
+    getDoc(doc(db, "users", receiverId)).then((snap) => {
+        if (snap.exists()) {
+            const data = snap.data();
+            chatProfile.src = data.profileImage || "images/default-profile.png";
+        }
+    });
 
     chatMessages.innerHTML = "";
-
     loadMessages(chatId);
 
-}
 
+    if (window.innerWidth <= 768 && chatArea) {
+        chatArea.classList.add("active-mobile");
+    }
+}
 // ================================
 // Message Input
 // ================================
@@ -2015,6 +2016,14 @@ emojiBtn.addEventListener("click", () => {
     messageInput.value += "😊";
 
 });
+// Step 3: Back Button Click Event Listener
+if (backToChatsBtn) {
+    backToChatsBtn.addEventListener("click", () => {
+        if (chatArea) {
+            chatArea.classList.remove("active-mobile");
+        }
+    });
+}
 // ================================
 // End of home.js
 // ================================
