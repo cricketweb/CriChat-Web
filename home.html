@@ -11,6 +11,7 @@
     <link rel="stylesheet"
         href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
 <style>
 .video-viewer {
     background: rgba(0, 0, 0, 0.92);
@@ -34,6 +35,7 @@
     cursor: pointer;
 }
 </style>
+<link rel="shortcut icon" href="#">
 </head>
 
 <body>
@@ -172,19 +174,17 @@
     <!-- ================= Status Area ================= -->
 
 <section class="status-area" id="statusArea">
-
     <div class="status-header">
-
         <div>
-
             <h2>Status</h2>
-
             <p>Share updates with your contacts</p>
-
         </div>
-
         <button id="addStatusBtn" type="button">
-
+            <i class="fa-solid fa-plus"></i>
+            Add Status
+        </button>
+        <input type="file" id="statusFileInput" accept="image/*,video/*" style="display: none;">
+    </div>
             <i class="fa-solid fa-plus"></i>
 
             Add Status

@@ -38,7 +38,63 @@ const statusMenu = document.getElementById("statusMenu");
 
 const statusArea = document.getElementById("statusArea");
 
+// Status Elements Selectors
 const addStatusBtn = document.getElementById("addStatusBtn");
+const statusFileInput = document.getElementById("statusFileInput");
+
+// 1. Button click hone par file browser kholein
+if (addStatusBtn && statusFileInput) {
+    addStatusBtn.addEventListener("click", () => {
+        statusFileInput.click();
+    });
+
+    // 2. File select hone par upload process start karein
+    statusFileInput.addEventListener("change", async (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+
+        // Size check (max 70MB)
+        if (file.size > 70 * 1024 * 1024) {
+            alert("File size must be under 70MB");
+            return;
+        }
+
+        try {
+            alert("Uploading status, please wait...");
+            
+            // Cloudinary par file upload karein
+            const mediaUrl = await uploadToCloudinary(file);
+
+            if (!mediaUrl) {
+                alert("Upload failed. Please try again.");
+                return;
+            }
+
+            // Firestore database mein status record save karein
+            const statusRef = collection(db, "statuses");
+            await addDoc(statusRef, {
+                userId: currentUser.uid,
+                userName: currentUser.displayName || currentUser.email.split("@")[0],
+                userProfile: currentUser.photoURL || "images/default-profile.png",
+                mediaUrl: mediaUrl,
+                type: file.type.startsWith("video") ? "video" : "image",
+                createdAt: serverTimestamp()
+            });
+
+            alert("Status added successfully!");
+            statusFileInput.value = ""; // Clear input
+            
+            // Statuses reload karein
+            if (typeof loadStatuses === "function") {
+                loadStatuses();
+            }
+
+        } catch (error) {
+            console.error("Status Upload Error:", error);
+            alert("Failed to upload status: " + error.message);
+        }
+    });
+}
 
 const statusModal = document.getElementById("statusModal");
 
@@ -130,6 +186,25 @@ const imageBtn = document.getElementById("imageBtn");
 const imageInput = document.getElementById("imageInput");
 const CLOUD_NAME = "u02tjrez";
 const UPLOAD_PRESET = "crichat_upload";
+// Cloudinary Upload Helper Function
+async function uploadToCloudinary(file) {
+    const formData = new FormData();
+    formData.append("file", file);
+    formData.append("upload_preset", UPLOAD_PRESET);
+
+    const resourceType = file.type.startsWith("video") ? "video" : "image";
+
+    const response = await fetch(
+        `https://api.cloudinary.com/v1_1/${CLOUD_NAME}/${resourceType}/upload`,
+        {
+            method: "POST",
+            body: formData
+        }
+    );
+
+    const data = await response.json();
+    return data.secure_url || null;
+}
 imageBtn.addEventListener("click", () => {
     imageInput.click();
 });
@@ -819,382 +894,106 @@ function showChatInterface() {
 // ================================
 // Load Statuses
 // ================================
-
-// ================================
-// Load Statuses
-// ================================
-
 async function loadStatuses() {
-
     if (!currentUser) return;
 
     console.log("Loading statuses...");
 
     try {
-
-        // --------------------------------
-        // Current user's contacts
-        // --------------------------------
-
+        // Contacts Fetching
         const contactsSnap = await getDocs(
-            collection(
-                db,
-                "users",
-                currentUser.uid,
-                "contacts"
-            )
+            collection(db, "users", currentUser.uid, "contacts")
         );
 
         const contactIds = new Set();
-
         contactsSnap.forEach((contactDoc) => {
             contactIds.add(contactDoc.id);
         });
-
-        // Apna UID bhi include karo
         contactIds.add(currentUser.uid);
 
-
-        // --------------------------------
-        // Get all statuses
-        // --------------------------------
-
-        const statusesSnap = await getDocs(
-            collection(db, "statuses")
-        );
-
-
+        // Get All Statuses
+        const statusesSnap = await getDocs(collection(db, "statuses"));
         const statuses = [];
 
         statusesSnap.forEach((statusDoc) => {
-
             const data = statusDoc.data();
 
-            // Sirf apne contacts ke statuses
-            if (!contactIds.has(data.userId)) {
-                return;
-            }
-
-            // createdAt check
-            if (!data.createdAt) {
-                return;
-            }
+            if (!contactIds.has(data.userId) || !data.createdAt) return;
 
             const createdAt = data.createdAt.toDate();
+            const twentyFourHours = 24 * 60 * 60 * 1000;
 
-            // 24 hours expiry
-            const twentyFourHours =
-                24 * 60 * 60 * 1000;
-
-            if (
-                Date.now() - createdAt.getTime()
-                > twentyFourHours
-            ) {
-                return;
-            }
+            if (Date.now() - createdAt.getTime() > twentyFourHours) return;
 
             statuses.push({
                 id: statusDoc.id,
                 ...data
             });
-
         });
 
+        // Sort Newest First
+        statuses.sort((a, b) => b.createdAt.toDate().getTime() - a.createdAt.toDate().getTime());
 
-        // --------------------------------
-        // Sort newest first
-        // --------------------------------
-
-        statuses.sort((a, b) => {
-
-            return (
-                b.createdAt.toDate().getTime()
-                -
-                a.createdAt.toDate().getTime()
-            );
-
-        });
-
-
-        // --------------------------------
-        // My Status
-        // --------------------------------
-
-        const myStatuses =
-            statuses.filter(
-                status =>
-                    status.userId === currentUser.uid
-            );
-
-
+        // My Status Handling
+        const myStatuses = statuses.filter(status => status.userId === currentUser.uid);
         if (myStatuses.length > 0) {
-
-            const latestMyStatus =
-                myStatuses[0];
-
-            myStatusText.textContent =
-                "Tap to view your status";
-
+            const latestMyStatus = myStatuses[0];
+            myStatusText.textContent = "Tap to view your status";
             if (latestMyStatus.mediaUrl) {
-
-                myStatusProfile.src =
-                    latestMyStatus.mediaUrl;
-
+                myStatusProfile.src = latestMyStatus.mediaUrl;
             }
-
         } else {
-
-            myStatusText.textContent =
-                "No status yet";
-
+            myStatusText.textContent = "No status yet";
         }
 
+        // Recent Statuses
+        const recentStatuses = statuses.filter(status => status.userId !== currentUser.uid);
 
-        // --------------------------------
-        // Recent Updates
-        // --------------------------------
-
-        const recentStatuses =
-            statuses.filter(
-                status =>
-                    status.userId !== currentUser.uid
-            );
-
-
-        if (
-            recentStatuses.length === 0
-        ) {
-
-            statusList.innerHTML = `
-                <div class="loading-users">
-                    No recent status updates
-                </div>
-            `;
-
+        if (recentStatuses.length === 0) {
+            statusList.innerHTML = `<div class="loading-users">No recent status updates</div>`;
             return;
         }
 
-
         statusList.innerHTML = "";
 
-
-        // --------------------------------
-        // Load user information
-        // --------------------------------
-
+        // Render Recent Status Cards
         for (const status of recentStatuses) {
-
-            const userSnap = await getDoc(
-                doc(db, "users", status.userId)
-            );
-
+            const userSnap = await getDoc(doc(db, "users", status.userId));
             if (!userSnap.exists()) continue;
 
-            const userData =
-                userSnap.data();
+            const userData = userSnap.data();
+            const time = status.createdAt.toDate().toLocaleString();
+            const userImg = userData.profileImage || "images/default-profile.png";
 
-
-            const time =
-                status.createdAt
-                    .toDate()
-                    .toLocaleString();
-
-
-            // --------------------------------
-            // Image Status
-            // --------------------------------
-
-            if (
-                status.type === "image" &&
-                status.mediaUrl
-            ) {
-
-                statusList.innerHTML += `
-
-                    <div class="status-card">
-
-                        <div class="status-card-header">
-
-                            <img
-                                src="${
-                                    userData.profileImage ||
-                                    "images/default-profile.png"
-                                }"
-                                class="status-user-image"
-                            >
-
-                            <div>
-
-                                <h3>
-                                    ${userData.fullName}
-                                </h3>
-
-                                <p>
-                                    ${time}
-                                </p>
-
-                            </div>
-
-                        </div>
-
-
-                        ${
-                            status.text
-                            ?
-                            `<p class="status-card-text">
-                                ${status.text}
-                            </p>`
-                            :
-                            ""
-                        }
-
-
-                        <img
-                            src="${status.mediaUrl}"
-                            class="status-media-image"
-                            onclick="openImage('${status.mediaUrl}')"
-                        >
-
-                    </div>
-
-                `;
-
+            let mediaHTML = "";
+            if (status.type === "image" && status.mediaUrl) {
+                mediaHTML = `<img src="${status.mediaUrl}" class="status-media-image" onclick="openImage('${status.mediaUrl}')">`;
+            } else if (status.type === "video" && status.mediaUrl) {
+                mediaHTML = `<video src="${status.mediaUrl}" class="status-media-video" controls playsinline></video>`;
+            } else if (status.text) {
+                mediaHTML = `<div class="text-status">${status.text}</div>`;
             }
 
-
-            // --------------------------------
-            // Video Status
-            // --------------------------------
-
-            else if (
-                status.type === "video" &&
-                status.mediaUrl
-            ) {
-
-                statusList.innerHTML += `
-
-                    <div class="status-card">
-
-                        <div class="status-card-header">
-
-                            <img
-                                src="${
-                                    userData.profileImage ||
-                                    "images/default-profile.png"
-                                }"
-                                class="status-user-image"
-                            >
-
-                            <div>
-
-                                <h3>
-                                    ${userData.fullName}
-                                </h3>
-
-                                <p>
-                                    ${time}
-                                </p>
-
-                            </div>
-
+            statusList.innerHTML += `
+                <div class="status-card">
+                    <div class="status-card-header">
+                        <img src="${userImg}" class="status-user-image">
+                        <div>
+                            <h3>${userData.fullName || 'User'}</h3>
+                            <p>${time}</p>
                         </div>
-
-
-                        ${
-                            status.text
-                            ?
-                            `<p class="status-card-text">
-                                ${status.text}
-                            </p>`
-                            :
-                            ""
-                        }
-
-
-                        <video
-                            src="${status.mediaUrl}"
-                            class="status-media-video"
-                            controls
-                            playsinline
-                        ></video>
-
                     </div>
-
-                `;
-
-            }
-
-
-            // --------------------------------
-            // Text Only Status
-            // --------------------------------
-
-            else {
-
-                statusList.innerHTML += `
-
-                    <div class="status-card">
-
-                        <div class="status-card-header">
-
-                            <img
-                                src="${
-                                    userData.profileImage ||
-                                    "images/default-profile.png"
-                                }"
-                                class="status-user-image"
-                            >
-
-                            <div>
-
-                                <h3>
-                                    ${userData.fullName}
-                                </h3>
-
-                                <p>
-                                    ${time}
-                                </p>
-
-                            </div>
-
-                        </div>
-
-
-                        <div class="text-status">
-
-                            ${status.text || ""}
-
-                        </div>
-
-                    </div>
-
-                `;
-
-            }
-
+                    ${status.text && status.type !== 'text' ? `<p class="status-card-text">${status.text}</p>` : ''}
+                    ${mediaHTML}
+                </div>
+            `;
         }
 
     } catch (error) {
-
-        console.error(
-            "Load statuses error:",
-            error
-        );
-
-        statusList.innerHTML = `
-            <div class="loading-users">
-                Failed to load statuses
-            </div>
-        `;
-
+        console.error("Load statuses error:", error);
+        statusList.innerHTML = `<div class="loading-users">Failed to load statuses</div>`;
     }
-
 }
-closeModal.addEventListener("click", () => {
-
-    modal.classList.remove("active");
-
-});
 // ================================
 // Load Users
 // ================================
