@@ -19,11 +19,21 @@ import {
     serverTimestamp,
     onSnapshot,
     query,
-    orderBy
+    orderBy,
+    where
 } from "https://www.gstatic.com/firebasejs/12.2.1/firebase-firestore.js";
 // ================================
 // Elements
 // ================================
+// ================================
+// Status Viewer Elements
+// ================================
+const statusViewerModal = document.getElementById("statusViewerModal");
+const closeStatusViewer = document.getElementById("closeStatusViewer");
+const statusViewerUserImg = document.getElementById("statusViewerUserImg");
+const statusViewerUserName = document.getElementById("statusViewerUserName");
+const statusViewerTime = document.getElementById("statusViewerTime");
+const statusViewerBody = document.getElementById("statusViewerBody");
 const backToChatsBtn = document.getElementById("backToChatsBtn");
 const chatArea = document.querySelector(".chat-area");
 const userName = document.getElementById("userName");
@@ -31,70 +41,487 @@ const userName = document.getElementById("userName");
 const logoutBtn = document.getElementById("logoutBtn");
 
 // ================================
-// Status Elements
-// ================================
-
-const statusMenu = document.getElementById("statusMenu");
+// Status Logic with WhatsApp Privacy & 24h Expiry
+// ================================s
 
 const statusArea = document.getElementById("statusArea");
-
-// Status Elements Selectors
 const addStatusBtn = document.getElementById("addStatusBtn");
 const statusFileInput = document.getElementById("statusFileInput");
+const statusList = document.getElementById("statusList");
+const myStatusText = document.getElementById("myStatusText");
+const myStatusProfile = document.getElementById("myStatusProfile");
+const myStatusRing = document.getElementById("myStatusRing");
 
-// 1. Button click hone par file browser kholein
+// Upload Status Fix - Multi-Status Upload Supported
 if (addStatusBtn && statusFileInput) {
     addStatusBtn.addEventListener("click", () => {
+        statusFileInput.value = ""; // Clear previous selection so change event fires every time
         statusFileInput.click();
     });
 
-    // 2. File select hone par upload process start karein
     statusFileInput.addEventListener("change", async (e) => {
         const file = e.target.files[0];
         if (!file) return;
 
-        // Size check (max 70MB)
         if (file.size > 70 * 1024 * 1024) {
             alert("File size must be under 70MB");
+            statusFileInput.value = "";
             return;
         }
 
+        // Show Uploading Toast Notification
+        let progressToast = document.getElementById("statusUploadToast");
+        if (!progressToast) {
+            progressToast = document.createElement("div");
+            progressToast.id = "statusUploadToast";
+            progressToast.style.cssText = "position:fixed; top:20px; right:20px; background:#075e54; color:white; padding:12px 20px; border-radius:8px; z-index:10000; font-weight:bold; box-shadow:0 4px 12px rgba(0,0,0,0.3);";
+            document.body.appendChild(progressToast);
+        }
+        progressToast.style.display = "block";
+        progressToast.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Status uploading... 0%`;
+
         try {
-            alert("Uploading status, please wait...");
-            
-            // Cloudinary par file upload karein
-            const mediaUrl = await uploadToCloudinary(file);
-
-            if (!mediaUrl) {
-                alert("Upload failed. Please try again.");
-                return;
-            }
-
-            // Firestore database mein status record save karein
-            const statusRef = collection(db, "statuses");
-            await addDoc(statusRef, {
-                userId: currentUser.uid,
-                userName: currentUser.displayName || currentUser.email.split("@")[0],
-                userProfile: currentUser.photoURL || "images/default-profile.png",
-                mediaUrl: mediaUrl,
-                type: file.type.startsWith("video") ? "video" : "image",
-                createdAt: serverTimestamp()
+            // Upload File with Percentage Progress
+            const mediaUrl = await uploadToCloudinaryWithProgress(file, (percent) => {
+                progressToast.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Status uploading... ${percent}%`;
             });
 
-            alert("Status added successfully!");
-            statusFileInput.value = ""; // Clear input
-            
-            // Statuses reload karein
-            if (typeof loadStatuses === "function") {
-                loadStatuses();
-            }
+            if (!mediaUrl) throw new Error("Upload failed");
+
+            // Save Status Document to Firestore
+            await addDoc(collection(db, "statuses"), {
+                userId: currentUser.uid,
+                userName: currentUser.displayName || userName.textContent || "User",
+                userProfile: userProfile.src || "images/default-profile.png",
+                mediaUrl: mediaUrl,
+                type: file.type.startsWith("video") ? "video" : "image",
+                createdAt: serverTimestamp(),
+                createdAtMs: Date.now()
+            });
+
+            progressToast.style.background = "#25D366";
+            progressToast.innerHTML = `<i class="fa-solid fa-check"></i> Status uploaded!`;
+            setTimeout(() => { 
+                progressToast.style.display = "none"; 
+                progressToast.style.background = "#075e54"; 
+            }, 2500);
+
+            // Refresh Status List
+            await loadStatuses();
 
         } catch (error) {
             console.error("Status Upload Error:", error);
-            alert("Failed to upload status: " + error.message);
+            progressToast.style.background = "#d32f2f";
+            progressToast.innerHTML = `<i class="fa-solid fa-xmark"></i> Failed to upload`;
+            setTimeout(() => { 
+                progressToast.style.display = "none"; 
+                progressToast.style.background = "#075e54"; 
+            }, 3000);
+        } finally {
+            // CRITICAL FIX: Reset input value so you can upload multiple statuses one after another
+            statusFileInput.value = "";
         }
     });
 }
+
+// XHR Helper for Upload Progress Percentage
+function uploadToCloudinaryWithProgress(file, onProgress) {
+    return new Promise((resolve, reject) => {
+        const formData = new FormData();
+        formData.append("file", file);
+        formData.append("upload_preset", UPLOAD_PRESET);
+
+        const resourceType = file.type.startsWith("video") ? "video" : "image";
+        const xhr = new XMLHttpRequest();
+
+        xhr.open("POST", `https://api.cloudinary.com/v1_1/${CLOUD_NAME}/${resourceType}/upload`);
+
+        xhr.upload.onprogress = (e) => {
+            if (e.lengthComputable) {
+                const percent = Math.round((e.loaded / e.total) * 100);
+                if (onProgress) onProgress(percent);
+            }
+        };
+
+        xhr.onload = () => {
+            if (xhr.status === 200) {
+                const res = JSON.parse(xhr.responseText);
+                resolve(res.secure_url);
+            } else {
+                reject(new Error("Upload failed"));
+            }
+        };
+
+        xhr.onerror = () => reject(new Error("Network error during upload"));
+        xhr.send(formData);
+    });
+}
+
+// Load Statuses - Show ONLY Current User's Statuses
+async function loadStatuses() {
+    if (!currentUser) return;
+
+    try {
+        console.log("🔍 Loading statuses ONLY for logged-in user:", currentUser.uid);
+
+        // 1. Fetch ONLY Logged-in User's Statuses from Firestore
+        const statusesRef = collection(db, "statuses");
+        const q = query(
+            statusesRef, 
+            where("userId", "==", currentUser.uid)
+        );
+        const snapshot = await getDocs(q);
+
+        let myStatuses = [];
+
+        snapshot.forEach((docSnap) => {
+            const data = docSnap.data();
+            myStatuses.push({
+                id: docSnap.id,
+                ...data,
+                createdAtMs: data.createdAt ? data.createdAt.toMillis() : (data.createdAtMs || Date.now())
+            });
+        });
+
+        // Client-side sorting (Newest Status First)
+        myStatuses.sort((a, b) => b.createdAtMs - a.createdAtMs);
+
+        console.log(`📊 Total statuses found for user (${currentUser.uid}):`, myStatuses.length);
+
+        // 2. Update Top "My Status" Card Header
+        const myStatusCard = document.getElementById("myStatusCard");
+        const statusCountText = document.querySelector("#myStatusCard .status-count") || document.getElementById("myStatusCount");
+        const myStatusImg = document.querySelector("#myStatusCard img") || document.getElementById("myStatusImg");
+
+        if (myStatuses.length > 0) {
+            if (statusCountText) statusCountText.textContent = `${myStatuses.length} status update${myStatuses.length > 1 ? 's' : ''}`;
+            if (myStatusImg && myStatuses[0].mediaUrl) myStatusImg.src = myStatuses[0].mediaUrl;
+
+            if (myStatusCard) {
+                myStatusCard.onclick = () => openStatusViewer(myStatuses, 0);
+            }
+        } else {
+            if (statusCountText) statusCountText.textContent = "No status uploaded yet";
+            if (myStatusCard) {
+                myStatusCard.onclick = () => {
+                    if (statusFileInput) statusFileInput.click();
+                };
+            }
+        }
+
+        // 3. Render Status List under "Recent Updates" Section
+        // Searching for potential list container IDs in your layout
+        const statusListContainer = document.getElementById("recentStatusList") 
+            || document.getElementById("recentUpdatesContainer") 
+            || document.getElementById("statusList")
+            || document.querySelector(".status-list")
+            || document.querySelector("#statusArea .card:last-child")
+            || document.querySelector("#statusArea > div:last-child");
+
+        if (statusListContainer) {
+            statusListContainer.innerHTML = "";
+
+            if (myStatuses.length === 0) {
+                statusListContainer.innerHTML = `
+                    <div style="text-align:center; padding:40px 20px; color:#8696a0;">
+                        <i class="fa-solid fa-photo-film" style="font-size:40px; margin-bottom:10px; opacity:0.5;"></i>
+                        <div>You have not uploaded any status yet</div>
+                    </div>`;
+            } else {
+                myStatuses.forEach((statusItem, index) => {
+                    const viewsCount = statusItem.views ? Object.keys(statusItem.views).length : 0;
+                    
+                    const item = document.createElement("div");
+                    item.className = "status-item";
+                    item.style.cssText = "display:flex; align-items:center; gap:12px; padding:12px; cursor:pointer; border-bottom:1px solid rgba(255,255,255,0.08); transition: background 0.2s;";
+                    
+                    let mediaThumbnail = statusItem.type === 'video'
+                        ? `<div style="width:48px; height:48px; border-radius:8px; background:#111; display:flex; align-items:center; justify-content:center; color:#25D366; font-size:20px;"><i class="fa-solid fa-video"></i></div>`
+                        : `<img src="${statusItem.mediaUrl || 'images/default-profile.png'}" style="width:48px; height:48px; border-radius:8px; object-fit:cover;">`;
+
+                    item.innerHTML = `
+                        ${mediaThumbnail}
+                        <div style="flex:1;">
+                            <div style="font-weight:600; color:#e9edef; font-size:15px;">
+                                ${statusItem.type === 'video' ? 'Video Status' : statusItem.type === 'image' ? 'Image Status' : 'Text Status'}
+                            </div>
+                            <div style="font-size:12px; color:#8696a0; display:flex; gap:12px; margin-top:4px;">
+                                <span><i class="fa-regular fa-clock"></i> ${new Date(statusItem.createdAtMs).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</span>
+                                <span><i class="fa-regular fa-eye"></i> ${viewsCount} views</span>
+                            </div>
+                        </div>
+                        <button class="delete-my-status-btn" style="background:none; border:none; color:#ff5252; padding:8px; cursor:pointer; font-size:16px;" title="Delete Status">
+                            <i class="fa-solid fa-trash"></i>
+                        </button>
+                    `;
+
+                    // Click item to play/view status
+                    item.onclick = (e) => {
+                        if (e.target.closest('.delete-my-status-btn')) return;
+                        openStatusViewer(myStatuses, index);
+                    };
+
+                    // Delete Status Button Logic
+                    const deleteBtn = item.querySelector('.delete-my-status-btn');
+                    deleteBtn.onclick = async (e) => {
+                        e.stopPropagation();
+                        if (confirm("Are you sure you want to delete this status?")) {
+                            try {
+                                await deleteDoc(doc(db, "statuses", statusItem.id));
+                                await loadStatuses(); // Refresh list after delete
+                            } catch (err) {
+                                console.error("Error deleting status:", err);
+                                alert("Failed to delete status.");
+                            }
+                        }
+                    };
+
+                    statusListContainer.appendChild(item);
+                });
+            }
+        } else {
+            console.warn("⚠️ Status List Container Not Found in HTML!");
+        }
+
+    } catch (error) {
+        console.error("Error loading user statuses:", error);
+    }
+}
+// ================================================
+// WhatsApp Status Viewer Engine (Complete & Fixed)
+// ================================================
+let currentStatusList = [];
+let currentStatusIndex = 0;
+let statusTimer = null;
+
+// Function to view status sequence
+async function openStatusViewer(statuses, startIndex = 0) {
+    if (!statusViewerModal || !statuses) return;
+
+    currentStatusList = Array.isArray(statuses) ? statuses : [statuses];
+    if (currentStatusList.length === 0) return;
+
+    currentStatusIndex = startIndex;
+    statusViewerModal.style.display = "flex";
+    renderCurrentStatus();
+}
+
+// Render status item with Delete Option & Clickable Views
+async function renderCurrentStatus() {
+    clearTimeout(statusTimer);
+    if (!statusViewerModal) return;
+
+    const status = currentStatusList[currentStatusIndex];
+    if (!status) return;
+
+    let isMyStatus = currentUser && status.userId === currentUser.uid;
+
+    // 1. User Header Details with Trash / Delete Button
+    if (statusViewerUserImg) statusViewerUserImg.src = status.userProfile || "images/default-profile.png";
+    if (statusViewerUserName) statusViewerUserName.textContent = status.userName || "User";
+    
+    if (statusViewerTime) {
+        statusViewerTime.textContent = status.createdAtMs 
+            ? new Date(status.createdAtMs).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+            : "Just now";
+    }
+
+    // Add Delete Trash Button to Header if it's My Status
+    let headerContainer = statusViewerUserName?.parentElement?.parentElement;
+    if (headerContainer) {
+        let existingDeleteBtn = document.getElementById("statusDeleteBtn");
+        if (existingDeleteBtn) existingDeleteBtn.remove();
+
+        if (isMyStatus) {
+            const deleteIcon = document.createElement("button");
+            deleteIcon.id = "statusDeleteBtn";
+            deleteIcon.innerHTML = `<i class="fa-solid fa-trash" style="color:#ff5252; font-size:18px;"></i>`;
+            deleteIcon.style.cssText = "background:none; border:none; cursor:pointer; padding:8px; margin-left:auto; z-index:20;";
+            deleteIcon.title = "Delete Status";
+            
+            deleteIcon.onclick = async (e) => {
+                e.stopPropagation();
+                if (!confirm("Are you sure you want to delete this status?")) return;
+                
+                try {
+                    await deleteDoc(doc(db, "statuses", status.id));
+                    alert("Status deleted!");
+                    
+                    // Remove deleted status from list
+                    currentStatusList.splice(currentStatusIndex, 1);
+                    if (currentStatusList.length === 0) {
+                        closeStatusViewerModal();
+                    } else {
+                        if (currentStatusIndex >= currentStatusList.length) currentStatusIndex = currentStatusList.length - 1;
+                        renderCurrentStatus();
+                    }
+                    await loadStatuses();
+                } catch (err) {
+                    console.error("Delete error:", err);
+                    alert("Failed to delete status.");
+                }
+            };
+            
+            // Append next to user details in header
+            if (closeStatusViewer) {
+                closeStatusViewer.parentNode.insertBefore(deleteIcon, closeStatusViewer);
+            }
+        }
+    }
+
+    // 2. Track Views (WhatsApp Seen Feature)
+    if (currentUser && status.id && !isMyStatus) {
+        try {
+            const statusRef = doc(db, "statuses", status.id);
+            await updateDoc(statusRef, {
+                [`views.${currentUser.uid}`]: true
+            });
+        } catch (err) {
+            console.log("View tracking err:", err);
+        }
+    }
+
+    // 3. Render Top Progress Bars
+    let progressBarsHTML = `<div class="status-progress-container" style="display:flex; gap:4px; position:absolute; top:10px; left:10px; right:10px; z-index:10;">`;
+    currentStatusList.forEach((_, idx) => {
+        let fillWidth = "0%";
+        if (idx < currentStatusIndex) fillWidth = "100%";
+        else if (idx === currentStatusIndex) fillWidth = "100%";
+
+        progressBarsHTML += `
+            <div style="flex:1; height:3px; background:rgba(255,255,255,0.3); border-radius:2px; overflow:hidden;">
+                <div id="progBar_${idx}" style="height:100%; width:${fillWidth}; background:white; transition: ${idx === currentStatusIndex ? 'width 5s linear' : 'none'};"></div>
+            </div>`;
+    });
+    progressBarsHTML += `</div>`;
+
+    // 4. Content Area & Viewers Info
+    let viewCount = status.views ? Object.keys(status.views).length : 0;
+
+    if (statusViewerBody) {
+        statusViewerBody.innerHTML = `
+            ${progressBarsHTML}
+            
+            <div id="statusTapPrev" style="position:absolute; top:0; left:0; width:35%; height:100%; z-index:5;"></div>
+            <div id="statusTapNext" style="position:absolute; top:0; right:0; width:65%; height:100%; z-index:5;"></div>
+
+            <!-- Media Content -->
+            <div style="display:flex; align-items:center; justify-content:center; height:100%; width:100%;">
+                ${status.type === 'video' 
+                    ? `<video id="statusVideoPlayer" src="${status.mediaUrl}" autoplay playsinline style="max-width:100%; max-height:80vh;"></video>` 
+                    : status.type === 'image' || status.mediaUrl
+                        ? `<img src="${status.mediaUrl}" style="max-width:100%; max-height:80vh; object-fit:contain;">`
+                        : `<div style="color:white; font-size:24px; text-align:center; padding:20px;">${status.text}</div>`
+                }
+            </div>
+
+            <!-- Bottom Clickable View Counter -->
+            ${isMyStatus ? `
+                <div id="viewCounterBtn" style="position:absolute; bottom:15px; left:50%; transform:translateX(-50%); color:white; font-size:14px; background:rgba(0,0,0,0.6); padding:8px 18px; border-radius:20px; display:flex; align-items:center; gap:8px; z-index:15; cursor:pointer;">
+                    <i class="fa-solid fa-eye"></i> ${viewCount} views
+                </div>
+            ` : ''}
+        `;
+
+        // Click event on View Counter
+        const viewCounterBtn = document.getElementById("viewCounterBtn");
+        if (viewCounterBtn) {
+            viewCounterBtn.onclick = (e) => {
+                e.stopPropagation();
+                showStatusViewersModal(status.views || {});
+            };
+        }
+
+        // Tap Navigation Event Listeners
+        const nextTap = document.getElementById("statusTapNext");
+        const prevTap = document.getElementById("statusTapPrev");
+
+        if (nextTap) nextTap.onclick = (e) => { e.stopPropagation(); nextStatus(); };
+        if (prevTap) prevTap.onclick = (e) => { e.stopPropagation(); prevStatus(); };
+    }
+
+    // 5. Timer Logic for Auto Advance
+    const videoElem = document.getElementById("statusVideoPlayer");
+    if (videoElem) {
+        videoElem.onended = () => nextStatus();
+    } else {
+        statusTimer = setTimeout(() => {
+            nextStatus();
+        }, 5000);
+    }
+}
+
+// Helper to show list of users who viewed the status
+async function showStatusViewersModal(viewsObj) {
+    const uids = Object.keys(viewsObj);
+    if (uids.length === 0) {
+        alert("No views yet");
+        return;
+    }
+
+    let namesList = [];
+    for (const uid of uids) {
+        try {
+            const userSnap = await getDoc(doc(db, "users", uid));
+            if (userSnap.exists()) {
+                namesList.push("• " + (userSnap.data().fullName || "User"));
+            }
+        } catch (e) {
+            console.error(e);
+        }
+    }
+
+    alert("Viewed by:\n" + (namesList.join("\n") || "No contacts found"));
+}
+
+    // 5. Timer Logic for Auto Advance
+    const videoElem = document.getElementById("statusVideoPlayer");
+    if (videoElem) {
+        videoElem.onended = () => nextStatus();
+    } else {
+        statusTimer = setTimeout(() => {
+            nextStatus();
+        }, 5000);
+    }
+
+
+function nextStatus() {
+    if (currentStatusIndex < currentStatusList.length - 1) {
+        currentStatusIndex++;
+        renderCurrentStatus();
+    } else {
+        closeStatusViewerModal();
+    }
+}
+
+function prevStatus() {
+    if (currentStatusIndex > 0) {
+        currentStatusIndex--;
+        renderCurrentStatus();
+    }
+}
+
+function closeStatusViewerModal() {
+    clearTimeout(statusTimer);
+    if (statusViewerModal) statusViewerModal.style.display = "none";
+    if (statusViewerBody) statusViewerBody.innerHTML = "";
+}
+
+window.openStatusViewer = openStatusViewer;
+
+// Close Buttons
+if (closeStatusViewer) closeStatusViewer.addEventListener("click", closeStatusViewerModal);
+
+if (statusViewerModal) {
+    statusViewerModal.addEventListener("click", (e) => {
+        if (e.target === statusViewerModal) {
+            closeStatusViewerModal();
+        }
+    });
+}
+
+// Close Buttons
+if (closeStatusViewer) closeStatusViewer.addEventListener("click", closeStatusViewerModal);
 
 const statusModal = document.getElementById("statusModal");
 
@@ -121,15 +548,6 @@ const statusPreview =
 
 const publishStatusBtn =
     document.getElementById("publishStatusBtn");
-
-const statusList =
-    document.getElementById("statusList");
-
-const myStatusText =
-    document.getElementById("myStatusText");
-
-const myStatusProfile =
-    document.getElementById("myStatusProfile");
 
 const newChatBtn = document.getElementById("newChatBtn");
 
@@ -165,7 +583,7 @@ const blockUserBtn = document.getElementById("blockUserBtn");
 const imageViewer = document.getElementById("imageViewer");
 const viewerImage = document.getElementById("viewerImage");
 const closeImageBtn = document.getElementById("closeImage");
-function openImage(url){
+function openImage(url) {
     viewerImage.src = url;
     imageViewer.style.display = "flex";
 }
@@ -890,110 +1308,6 @@ function showChatInterface() {
     }
 }
 
-
-// ================================
-// Load Statuses
-// ================================
-async function loadStatuses() {
-    if (!currentUser) return;
-
-    console.log("Loading statuses...");
-
-    try {
-        // Contacts Fetching
-        const contactsSnap = await getDocs(
-            collection(db, "users", currentUser.uid, "contacts")
-        );
-
-        const contactIds = new Set();
-        contactsSnap.forEach((contactDoc) => {
-            contactIds.add(contactDoc.id);
-        });
-        contactIds.add(currentUser.uid);
-
-        // Get All Statuses
-        const statusesSnap = await getDocs(collection(db, "statuses"));
-        const statuses = [];
-
-        statusesSnap.forEach((statusDoc) => {
-            const data = statusDoc.data();
-
-            if (!contactIds.has(data.userId) || !data.createdAt) return;
-
-            const createdAt = data.createdAt.toDate();
-            const twentyFourHours = 24 * 60 * 60 * 1000;
-
-            if (Date.now() - createdAt.getTime() > twentyFourHours) return;
-
-            statuses.push({
-                id: statusDoc.id,
-                ...data
-            });
-        });
-
-        // Sort Newest First
-        statuses.sort((a, b) => b.createdAt.toDate().getTime() - a.createdAt.toDate().getTime());
-
-        // My Status Handling
-        const myStatuses = statuses.filter(status => status.userId === currentUser.uid);
-        if (myStatuses.length > 0) {
-            const latestMyStatus = myStatuses[0];
-            myStatusText.textContent = "Tap to view your status";
-            if (latestMyStatus.mediaUrl) {
-                myStatusProfile.src = latestMyStatus.mediaUrl;
-            }
-        } else {
-            myStatusText.textContent = "No status yet";
-        }
-
-        // Recent Statuses
-        const recentStatuses = statuses.filter(status => status.userId !== currentUser.uid);
-
-        if (recentStatuses.length === 0) {
-            statusList.innerHTML = `<div class="loading-users">No recent status updates</div>`;
-            return;
-        }
-
-        statusList.innerHTML = "";
-
-        // Render Recent Status Cards
-        for (const status of recentStatuses) {
-            const userSnap = await getDoc(doc(db, "users", status.userId));
-            if (!userSnap.exists()) continue;
-
-            const userData = userSnap.data();
-            const time = status.createdAt.toDate().toLocaleString();
-            const userImg = userData.profileImage || "images/default-profile.png";
-
-            let mediaHTML = "";
-            if (status.type === "image" && status.mediaUrl) {
-                mediaHTML = `<img src="${status.mediaUrl}" class="status-media-image" onclick="openImage('${status.mediaUrl}')">`;
-            } else if (status.type === "video" && status.mediaUrl) {
-                mediaHTML = `<video src="${status.mediaUrl}" class="status-media-video" controls playsinline></video>`;
-            } else if (status.text) {
-                mediaHTML = `<div class="text-status">${status.text}</div>`;
-            }
-
-            statusList.innerHTML += `
-                <div class="status-card">
-                    <div class="status-card-header">
-                        <img src="${userImg}" class="status-user-image">
-                        <div>
-                            <h3>${userData.fullName || 'User'}</h3>
-                            <p>${time}</p>
-                        </div>
-                    </div>
-                    ${status.text && status.type !== 'text' ? `<p class="status-card-text">${status.text}</p>` : ''}
-                    ${mediaHTML}
-                </div>
-            `;
-        }
-
-    } catch (error) {
-        console.error("Load statuses error:", error);
-        statusList.innerHTML = `<div class="loading-users">Failed to load statuses</div>`;
-    }
-}
 // ================================
 // Load Users
 // ================================
@@ -1638,14 +1952,19 @@ console.log("Added Users Before:", addedUsers);
 
             const user = userSnap.data();
 
-           chatUsers.innerHTML += `
+           // loadRecentChats() k andar snapshot.docs loop ke aage is code ko replace karein:
+
+chatUsers.innerHTML += `
 <div class="user-item recent-chat"
      data-id="${otherUserId}"
      data-name="${user.fullName}">
 
-    <img src="${user.profileImage || 'images/default-profile.png'}">
+    <!-- Profile picture click listener ke liye wrap / class di gayi hai -->
+    <div class="user-avatar-wrapper" style="position:relative; cursor:pointer;">
+        <img src="${user.profileImage || 'images/default-profile.png'}" class="user-profile-img" data-userid="${otherUserId}">
+    </div>
 
-    <div class="chat-info">
+    <div class="chat-info" style="flex:1;">
         <h3>${user.fullName}</h3>
         <p>${chat.lastMessage || ""}</p>
     </div>
@@ -1657,11 +1976,61 @@ console.log("Added Users Before:", addedUsers);
     </button>
 
 </div>
-`;    }
+`;   }
 
 });
 
 }
+// ================================
+// Open Status via Profile Picture Click
+// ================================
+document.addEventListener("click", async (e) => {
+    // Check click directly on profile image
+    if (e.target.classList.contains("user-profile-img")) {
+        e.stopPropagation(); // Chat room open hone se rokne ke liye
+
+        const targetUserId = e.target.dataset.userid;
+        if (!targetUserId) return;
+
+        try {
+            // 1. Fetch target user's statuses using ONLY where() clause
+            const statusesRef = collection(db, "statuses");
+            const q = query(
+                statusesRef, 
+                where("userId", "==", targetUserId)
+            );
+            
+            const snapshot = await getDocs(q);
+
+            if (snapshot.empty) {
+                alert("Is user ne koi status upload nahi kiya.");
+                return;
+            }
+
+            let userStatuses = [];
+            snapshot.forEach((docSnap) => {
+                const data = docSnap.data();
+                userStatuses.push({
+                    id: docSnap.id,
+                    ...data,
+                    createdAtMs: data.createdAt ? data.createdAt.toMillis() : Date.now()
+                });
+            });
+
+            // 2. Client-side sorting (Firebase index bypass karne ke liye)
+            userStatuses.sort((a, b) => b.createdAtMs - a.createdAtMs);
+
+            // 3. Open WhatsApp Status Viewer with target user's statuses
+            if (userStatuses.length > 0 && typeof openStatusViewer === "function") {
+                openStatusViewer(userStatuses, 0);
+            }
+
+        } catch (error) {
+            console.error("Error fetching status on profile click:", error);
+            alert("Error in Status load");
+        }
+    }
+});
 // ================================
 // Search Recent Chats
 // ================================
@@ -1762,45 +2131,31 @@ blockUserBtn.addEventListener("click", async () => {
     }
 
 });
+// ================================
+// Delete Chat Event
+// ================================
 document.addEventListener("click", async (e) => {
-
-    if (!e.target.closest(".delete-chat-btn")) return;
-
-    const chatId = e.target.closest(".delete-chat-btn").dataset.chat;
-
-    const ok = confirm("Delete this chat?");
-
-    if (!ok) return;
-
-    document.addEventListener("click", async (e) => {
-
     const btn = e.target.closest(".delete-chat-btn");
-
     if (!btn) return;
 
     const chatId = btn.dataset.chat;
-
     const ok = confirm("Delete this chat?");
-
     if (!ok) return;
 
     try {
-
         await deleteDoc(doc(db, "chats", chatId));
-
         alert("Chat Deleted");
-
     } catch (error) {
-
-        console.log(error);
-
-        alert("Failed");
-
+        console.error("Delete chat failed:", error);
+        alert("Failed to delete chat");
     }
-
 });
 
-});
+
+
+
+
+
 // ================================
 // Image Button
 // ================================

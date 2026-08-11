@@ -171,87 +171,43 @@
         </div>
 
     </section>
-    <!-- ================= Status Area ================= -->
-
+<!-- ================= Status Area ================= -->
 <section class="status-area" id="statusArea">
     <div class="status-header">
         <div>
             <h2>Status</h2>
             <p>Share updates with your contacts</p>
         </div>
-        <button id="addStatusBtn" type="button">
-            <i class="fa-solid fa-plus"></i>
-            Add Status
+        <button id="addStatusBtn" type="button" class="add-status-btn">
+            <i class="fa-solid fa-plus"></i> Add Status
         </button>
         <input type="file" id="statusFileInput" accept="image/*,video/*" style="display: none;">
     </div>
-            <i class="fa-solid fa-plus"></i>
-
-            Add Status
-
-        </button>
-
-    </div>
-
 
     <!-- ================= My Status ================= -->
-
-    <div class="my-status">
-
-        <div class="status-profile">
-
-            <img
-                src="images/default-profile.png"
-                id="myStatusProfile"
-                alt="My Profile">
-
-            <div class="status-add-icon">
-
+    <div class="my-status" id="myStatusCard">
+        <div class="status-profile-ring" id="myStatusRing">
+            <img src="images/default-profile.png" id="myStatusProfile" alt="My Profile">
+            <div class="status-add-icon" id="quickAddStatus">
                 <i class="fa-solid fa-plus"></i>
-
             </div>
-
         </div>
-
         <div class="status-info">
-
             <h3>My Status</h3>
-
-            <p id="myStatusText">
-                No status yet
-            </p>
-
+            <p id="myStatusText">No status yet</p>
         </div>
-
     </div>
 
-
-    <!-- ================= Recent Status ================= -->
-
+    <!-- ================= Recent Statuses ================= -->
     <div class="status-section">
-
-        <h3 class="status-section-title">
-            Recent Updates
-        </h3>
-
-        <div
-            class="status-list"
-            id="statusList">
-
-            <!-- Statuses will be loaded here -->
-
+        <h3 class="status-section-title">Recent Updates</h3>
+        <div class="status-list" id="statusList">
             <div class="no-status">
-
                 <i class="fa-regular fa-circle-user"></i>
-
                 <p>No recent status updates</p>
-
             </div>
-
         </div>
-
     </div>
-
 </section>
 
     <!-- ================= Chat Area ================= -->
@@ -487,5 +443,49 @@
 
 <!-- home.js is loaded once -->
 
+<!-- ================= WhatsApp Style Status Viewer Modal ================= -->
+<div id="statusViewerModal" class="status-viewer-modal" style="display: none;">
+    <div class="status-viewer-content">
+        <span class="close-status-viewer" id="closeStatusViewer">&times;</span>
+        
+        <div class="status-viewer-header">
+            <img id="statusViewerUserImg" src="images/default-profile.png" alt="User">
+            <div>
+                <h4 id="statusViewerUserName">User Name</h4>
+                <p id="statusViewerTime">Just now</p>
+            </div>
+        </div>
+
+        <div class="status-viewer-body" id="statusViewerBody">
+            <!-- Dynamic Image / Video / Text will render here -->
+        </div>
+    </div>
+</div>
+<!-- WhatsApp Style Bottom Sheet Viewers Drawer -->
+<div id="statusViewersBottomSheet" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.6); z-index:20000; align-items:flex-end;">
+    <div style="background:#121b22; color:#e9edef; width:100%; max-height:60vh; border-top-left-radius:18px; border-top-right-radius:18px; display:flex; flex-direction:column; padding:16px; animation: slideUp 0.3s ease-out;">
+        
+        <!-- Header -->
+        <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #222d34; padding-bottom:12px; margin-bottom:12px;">
+            <div style="font-weight:600; font-size:16px; display:flex; align-items:center; gap:8px;">
+                <i class="fa-solid fa-eye" style="color:#00a884;"></i>
+                <span id="sheetViewCount">Viewed by 0</span>
+            </div>
+            <button id="closeViewersSheet" style="background:none; border:none; color:#aebac1; font-size:20px; cursor:pointer;">&times;</button>
+        </div>
+
+        <!-- Viewers List -->
+        <div id="viewersListContainer" style="overflow-y:auto; flex:1; display:flex; flex-direction:column; gap:12px;">
+            <!-- Dynamic users will render here -->
+        </div>
+    </div>
+</div>
+
+<style>
+@keyframes slideUp {
+    from { transform: translateY(100%); }
+    to { transform: translateY(0); }
+}
+</style>
 </body>
 </html>
