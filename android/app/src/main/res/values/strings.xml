@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">CriChat</string>
+    <string name="title_activity_main">CriChat</string>
+    <string name="package_name">com.crichat.app</string>
+    <string name="custom_url_scheme">com.crichat.app</string>
+</resources>
