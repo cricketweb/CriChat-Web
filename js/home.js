@@ -2113,7 +2113,7 @@ document.addEventListener("click", async (e) => {
             const snapshot = await getDocs(q);
 
             if (snapshot.empty) {
-                alert("Is user ne koi status upload nahi kiya.");
+                alert("This user has not uploaded any status");
                 return;
             }
 
