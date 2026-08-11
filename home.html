@@ -39,6 +39,27 @@
 </head>
 
 <body>
+    <!-- Top Screen Full Notification Banner Bar -->
+<div id="topNotificationBanner" class="top-notification-banner">
+    <img id="notifUserImg" src="images/default-profile.png" alt="Profile">
+    <div class="notif-content">
+        <h4 id="notifTitle">User Name</h4>
+        <p id="notifMessage">New Message Arrived</p>
+    </div>
+    <span class="notif-close" onclick="document.getElementById('topNotificationBanner').classList.remove('show')">&times;</span>
+</div>
+<!-- Custom Notification Permission Modal -->
+<div id="notifPermissionModal" class="notif-permission-modal" style="display: none;">
+    <div class="notif-permission-content">
+        <div class="notif-icon">🔔</div>
+        <h3>Enable Notifications</h3>
+        <p>Get instant alerts and ringtones when you receive new messages, even when the tab is closed.</p>
+        <div class="notif-btn-group">
+            <button id="enableNotifBtn" class="btn-enable">Turn On Notifications</button>
+            <button id="dismissNotifBtn" class="btn-dismiss">Later</button>
+        </div>
+    </div>
+</div>
 
 <div class="container">
 

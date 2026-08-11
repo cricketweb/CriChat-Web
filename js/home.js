@@ -7,6 +7,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/12.2.1/firebase-auth.js";
 import { auth, db } from "./firebase.js";
 
+
 import {
     collection,
     getDocs,
@@ -22,6 +23,117 @@ import {
     orderBy,
     where
 } from "https://www.gstatic.com/firebasejs/12.2.1/firebase-firestore.js";
+
+// ================================================
+// Smart Notification Permission & Ringtone System
+// ================================================
+
+function initNotificationPermission() {
+    const modal = document.getElementById("notifPermissionModal");
+    const enableBtn = document.getElementById("enableNotifBtn");
+    const dismissBtn = document.getElementById("dismissNotifBtn");
+
+    if (!("Notification" in window)) return;
+
+    if (Notification.permission === "default") {
+        if (modal) modal.style.display = "flex";
+    }
+
+    if (enableBtn) {
+        enableBtn.addEventListener("click", () => {
+            Notification.requestPermission().then((permission) => {
+                if (modal) modal.style.display = "none";
+                if (permission === "granted") {
+                    playNotificationSound();
+                }
+            });
+        });
+    }
+
+    if (dismissBtn) {
+        dismissBtn.addEventListener("click", () => {
+            if (modal) modal.style.display = "none";
+        });
+    }
+}
+
+document.addEventListener("DOMContentLoaded", initNotificationPermission);
+if (document.readyState === "complete" || document.readyState === "interactive") {
+    initNotificationPermission();
+}
+// ================================================
+// Notification & Ringtone System
+// ================================================
+
+// Notification Permission Ask
+if ("Notification" in window) {
+    if (Notification.permission !== "granted" && Notification.permission !== "denied") {
+        Notification.requestPermission();
+    }
+}
+
+// Notification Sound Play Function
+function playNotificationSound() {
+    try {
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc1 = audioCtx.createOscillator();
+        const osc2 = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+
+        osc1.type = "sine";
+        osc2.type = "sine";
+
+        osc1.frequency.setValueAtTime(880, audioCtx.currentTime);
+        osc2.frequency.setValueAtTime(1320, audioCtx.currentTime);
+
+        gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.35);
+
+        osc1.connect(gain);
+        osc2.connect(gain);
+        gain.connect(audioCtx.destination);
+
+        osc1.start();
+        osc2.start();
+        osc1.stop(audioCtx.currentTime + 0.35);
+        osc2.stop(audioCtx.currentTime + 0.35);
+    } catch (e) {
+        console.log("Audio notification error:", e);
+    }
+}
+
+// Full Notification Banner Show Function
+function showInAppNotificationBanner(title, message, userImg) {
+    const banner = document.getElementById("topNotificationBanner");
+    const bannerImg = document.getElementById("notifUserImg");
+    const bannerTitle = document.getElementById("notifTitle");
+    const bannerMessage = document.getElementById("notifMessage");
+
+    if (!banner) return;
+
+    if (bannerImg) bannerImg.src = userImg || 'images/default-profile.png';
+    if (bannerTitle) bannerTitle.textContent = title || "New Message";
+    if (bannerMessage) bannerMessage.textContent = message || "You received a new message";
+
+    banner.classList.add("show");
+
+    // Sound alert trigger
+    playNotificationSound();
+
+    // Background System Popup
+    if ("Notification" in window && Notification.permission === "granted" && document.hidden) {
+        new Notification(title, {
+            body: message,
+            icon: userImg || 'images/default-profile.png'
+        });
+    }
+
+    // Auto Hide Banner after 4 Seconds
+    setTimeout(() => {
+        banner.classList.remove("show");
+    }, 4000);
+}
+
 // ================================
 // Elements
 // ================================
@@ -864,9 +976,12 @@ onAuthStateChanged(auth, async (user) => {
 
         await loadUsers();
 
-loadRecentChats();
+        loadRecentChats();
 
-loadStatuses();
+        loadStatuses();
+
+        // 🚀 Notification Listener Call (WhatsApp Style)
+        listenForGlobalNotifications();
 
     } catch (error) {
 
@@ -875,7 +990,6 @@ loadStatuses();
     }
 
 });
-   
 
 // ================================
 // Logout
@@ -1629,26 +1743,22 @@ function loadMessages(chatId) {
 
             const message = doc.data();
             if (
-    message.receiverId === currentUser.uid &&
-    message.status !== "seen"
-) {
-    
-
-    updateDoc(
-        doc.ref,
-        {
-            status: "seen"
-        }
-    ).catch((error) => {
-
-        console.error(
-            "Message status update failed:",
-            error
-        );
-
-    });
-
-}
+                message.receiverId === currentUser.uid &&
+                message.status !== "seen"
+            ) {
+                // Background update status
+                updateDoc(
+                    doc.ref,
+                    {
+                        status: "seen"
+                    }
+                ).catch((error) => {
+                    console.error(
+                        "Message status update failed:",
+                        error
+                    );
+                });
+            }
 
             const div = document.createElement("div");
 
@@ -2176,6 +2286,74 @@ if (backToChatsBtn) {
         if (chatArea) {
             chatArea.classList.remove("active-mobile");
         }
+    });
+}
+// ================================================
+// WhatsApp-Style Global Real-time Notification Listener
+// ================================================
+let unsubscribeGlobalMessages = null;
+
+function listenForGlobalNotifications() {
+    if (!currentUser) return;
+
+    if (unsubscribeGlobalMessages) {
+        unsubscribeGlobalMessages();
+    }
+
+    // Active chats stream check
+    const q = query(
+        collection(db, "chats"),
+        where("users", "array-contains", currentUser.uid)
+    );
+
+    let isInitialLoad = true;
+
+    unsubscribeGlobalMessages = onSnapshot(q, (snapshot) => {
+        if (isInitialLoad) {
+            isInitialLoad = false;
+            return;
+        }
+
+        snapshot.docChanges().forEach(async (change) => {
+            if (change.type === "modified") {
+                const chatId = change.doc.id;
+
+                const messagesRef = collection(db, "chats", chatId, "messages");
+                const msgQuery = query(messagesRef, orderBy("createdAt", "desc"));
+                
+                try {
+                    const msgSnap = await getDocs(msgQuery);
+                    if (!msgSnap.empty) {
+                        const latestMsg = msgSnap.docs[0].data();
+
+                        if (latestMsg.receiverId === currentUser.uid && latestMsg.status !== "seen") {
+                            
+                            const isTabHidden = document.hidden;
+                            const isChatNotActive = (currentReceiverId !== latestMsg.senderId);
+
+                            // Trigger notification if background OR not actively chatting with sender
+                            if (isTabHidden || isChatNotActive) {
+                                let senderName = "New Message";
+                                try {
+                                    const senderSnap = await getDoc(doc(db, "users", latestMsg.senderId));
+                                    if (senderSnap.exists()) {
+                                        senderName = senderSnap.data().fullName || "User";
+                                    }
+                                } catch(e) {}
+
+                                showInAppNotificationBanner(
+                                    senderName,
+                                    latestMsg.text || (latestMsg.type === 'image' ? '📷 Photo' : '🎥 Video'),
+                                    "images/default-profile.png"
+                                );
+                            }
+                        }
+                    }
+                } catch (err) {
+                    console.error("Notification listener error:", err);
+                }
+            }
+        });
     });
 }
 // ================================
